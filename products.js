@@ -22,12 +22,7 @@ const PRODUCTS = [
     name: "Тест товар 1 — Шаблон під Google відгуки (Велика)",
     pricingType: "large_card",
     inStock: true,
-    images: [
-      "photos/card-01/1.jpg",
-      "photos/card-01/2.jpg",
-      "photos/card-01/3.jpg",
-      "photos/card-01/4.jpg"
-    ],
+    images: [],
     description:
       "Універсальна велика NFC-картка під шаблон Google Відгуки. Клієнт просто прикладає смартфон на касі чи столику — і на екрані одразу відкривається сторінка оцінки вашого закладу. Загальний тестовий опис для перевірки роботи каталогу та кошика.",
     specs: [
@@ -44,12 +39,7 @@ const PRODUCTS = [
     name: "Тест товар 2 — Шаблон під Instagram (Велика)",
     pricingType: "large_card",
     inStock: true,
-    images: [
-      "photos/card-02/1.jpg",
-      "photos/card-02/2.jpg",
-      "photos/card-02/3.jpg",
-      "photos/card-02/4.jpg"
-    ],
+    images: [],
     description:
       "Велика NFC-картка під шаблон Instagram для швидкого набору підписників у закладі. Один дотик смартфоном — і профіль вашого бізнесу миттєво відкривається в додатку. Загальний тестовий опис для перевірки роботи каталогу та кошика.",
     specs: [
@@ -66,12 +56,7 @@ const PRODUCTS = [
     name: "Тест товар 3 — Шаблон під TikTok (Велика)",
     pricingType: "large_card",
     inStock: true,
-    images: [
-      "photos/card-03/1.jpg",
-      "photos/card-03/2.jpg",
-      "photos/card-03/3.jpg",
-      "photos/card-03/4.jpg"
-    ],
+    images: [],
     description:
       "Велика NFC-картка під шаблон TikTok для залучення живого трафіку з офлайн-точки. Гість торкається картки телефоном і одразу переходить на ваш TikTok-акаунт. Загальний тестовий опис для перевірки роботи каталогу та кошика.",
     specs: [
@@ -88,11 +73,7 @@ const PRODUCTS = [
     name: "Тест товар 4 — Маленька Google (Мала)",
     pricingType: "small_card",
     inStock: true,
-    images: [
-      "photos/card-04/1.jpg",
-      "photos/card-04/2.jpg",
-      "photos/card-04/3.jpg"
-    ],
+    images: [],
     description:
       "Компактна мала NFC-картка під Google відгуки або будь-яке посилання. Зручно розміщується на ресепшені, біля терміналу чи на невеликих столиках. Загальний тестовий опис для перевірки роботи каталогу та кошика.",
     specs: [

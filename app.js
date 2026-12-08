@@ -187,7 +187,7 @@
 
       card.innerHTML = `
         <div class="product-card-image-wrap">
-          <img class="product-card-image" src="${firstImage}" alt="${product.name}" loading="lazy" />
+          ${firstImage ? `<img class="product-card-image" src="${firstImage}" alt="${product.name}" loading="lazy" />` : ""}
         </div>
         <h3 class="product-card-title">${product.name}</h3>
         <div class="product-card-price">${basePrice} грн / шт</div>
@@ -571,7 +571,7 @@
 
   function updateGalleryIndicators(activeIndex) {
     currentSlideIndex = activeIndex;
-    galleryCounter.textContent = `${activeIndex + 1} / ${Math.max(1, currentImagesCount)}`;
+    galleryCounter.textContent = currentImagesCount > 0 ? `${activeIndex + 1} / ${currentImagesCount}` : "0 / 0";
 
     const dots = galleryDots.querySelectorAll(".gallery-dot");
     dots.forEach((dot, idx) => {
@@ -690,7 +690,7 @@
       card.className = "cart-item-card";
       card.innerHTML = `
         <div class="cart-item-img-wrap">
-          <img class="cart-item-img" src="${firstImage}" alt="${product.name}" />
+          ${firstImage ? `<img class="cart-item-img" src="${firstImage}" alt="${product.name}" />` : ""}
         </div>
         <div class="cart-item-body">
           <div class="cart-item-top">
