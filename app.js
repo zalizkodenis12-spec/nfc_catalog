@@ -10,8 +10,27 @@
     } catch (e) {}
   }
 
+  const topNavWrap = document.getElementById("top-nav-wrap");
+  const ownerBadge = document.getElementById("owner-badge");
+  const tabCatalog = document.getElementById("tab-catalog");
+  const tabCart = document.getElementById("tab-cart");
+  const cartTabCount = document.getElementById("cart-tab-count");
+
   const catalogView = document.getElementById("catalog-view");
   const catalogGrid = document.getElementById("catalog-grid");
+  const cartView = document.getElementById("cart-view");
+  const cartEmpty = document.getElementById("cart-empty");
+  const cartContent = document.getElementById("cart-content");
+  const cartItemsList = document.getElementById("cart-items-list");
+  const cartSummaryLines = document.getElementById("cart-summary-lines");
+  const cartTotalPrice = document.getElementById("cart-total-price");
+  const goToCatalogBtn = document.getElementById("go-to-catalog-btn");
+  const orderNameInput = document.getElementById("order-name");
+  const orderUsernameInput = document.getElementById("order-username");
+  const orderWishesInput = document.getElementById("order-wishes");
+  const submitOrderBtn = document.getElementById("submit-order-btn");
+  const orderStatusMsg = document.getElementById("order-status-msg");
+
   const detailView = document.getElementById("detail-view");
   const backBtn = document.getElementById("back-btn");
 
@@ -27,6 +46,10 @@
   const tierOptionsContainer = document.getElementById("tier-options");
   const detailDescription = document.getElementById("detail-description");
   const detailSpecs = document.getElementById("detail-specs");
+  const detailQtyMinus = document.getElementById("detail-qty-minus");
+  const detailQtyValue = document.getElementById("detail-qty-value");
+  const detailQtyPlus = document.getElementById("detail-qty-plus");
+  const detailAddToCartBtn = document.getElementById("detail-add-to-cart-btn");
   const detailStockBox = document.getElementById("detail-stock-box");
 
   // Повноекранний перегляд картинки з зумом (Lightbox)
@@ -58,8 +81,94 @@
   let isPanning = false;
   let lastTapTime = 0;
 
+  const CART_STORAGE_KEY = "dws_nfc_cart_v1";
+  const OWNER_USERNAME = "SCA_MSTER_190";
+  let activeTab = "catalog";
+  let currentProduct = null;
+  let detailQty = 1;
+  let addFeedbackTimer = null;
+
+  function loadCart() {
+    try {
+      const raw = localStorage.getItem(CART_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter((item) => item && typeof item.productId === "number" && item.qty > 0);
+    } catch {
+      return [];
+    }
+  }
+
+  let cart = loadCart();
+
+  function saveCart() {
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch {}
+    updateCartBadge();
+  }
+
+  function updateCartBadge() {
+    const totalCount = cart.reduce((sum, item) => sum + item.qty, 0);
+    if (totalCount > 0) {
+      cartTabCount.textContent = String(totalCount);
+      cartTabCount.classList.remove("hidden");
+    } else {
+      cartTabCount.textContent = "0";
+      cartTabCount.classList.add("hidden");
+    }
+  }
+
   function getTiersForProduct(product) {
-    return PRICING_TIERS[product.pricingType] || PRICING_TIERS.square_round;
+    return PRICING_TIERS[product.pricingType] || PRICING_TIERS.large_card;
+  }
+
+  function getUnitPriceForQty(product, qty) {
+    const tiers = getTiersForProduct(product);
+    let unitPrice = tiers[0].price;
+    for (let i = 0; i < tiers.length; i++) {
+      const minQty = typeof tiers[i].minQty === "number" ? tiers[i].minQty : 1;
+      if (qty >= minQty) {
+        unitPrice = tiers[i].price;
+      }
+    }
+    return unitPrice;
+  }
+
+  function switchTab(tabName) {
+    activeTab = tabName === "cart" ? "cart" : "catalog";
+    const isCart = activeTab === "cart";
+
+    tabCatalog.classList.toggle("active", !isCart);
+    tabCatalog.setAttribute("aria-selected", String(!isCart));
+    tabCart.classList.toggle("active", isCart);
+    tabCart.setAttribute("aria-selected", String(isCart));
+
+    catalogView.classList.toggle("hidden", isCart);
+    cartView.classList.toggle("hidden", !isCart);
+    cartView.setAttribute("aria-hidden", String(!isCart));
+
+    if (isCart) {
+      renderCart();
+    }
+    window.scrollTo(0, 0);
+  }
+
+  function initTelegramUser() {
+    const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
+    if (!user) return;
+
+    const fullName = [user.first_name, user.last_name].filter(Boolean).join(" ").trim();
+    if (fullName && !orderNameInput.value) {
+      orderNameInput.value = fullName;
+    }
+    if (user.username && !orderUsernameInput.value) {
+      orderUsernameInput.value = `@${user.username}`;
+    }
+
+    if (user.username && user.username.toLowerCase() === OWNER_USERNAME.toLowerCase()) {
+      ownerBadge.classList.remove("hidden");
+    }
   }
 
   // Відображення сітки карток у каталозі
@@ -94,6 +203,15 @@
 
   // Відкриття повноекранної картки товару
   function openProductDetail(product) {
+    currentProduct = product;
+    detailQty = 1;
+    detailQtyValue.textContent = "1";
+    if (addFeedbackTimer) {
+      clearTimeout(addFeedbackTimer);
+      addFeedbackTimer = null;
+    }
+    detailAddToCartBtn.textContent = "Додати в кошик";
+
     savedScrollY = window.scrollY || document.documentElement.scrollTop;
 
     if (tg && tg.HapticFeedback) {
@@ -193,9 +311,12 @@
     const isInStock = product.inStock !== false;
     detailStockBox.textContent = isInStock ? "Є в наявності" : "Немає в наявності";
     detailStockBox.classList.toggle("out-of-stock", !isInStock);
+    detailAddToCartBtn.disabled = !isInStock;
 
     // Перемикаємо видимість екранів
+    topNavWrap.classList.add("hidden");
     catalogView.classList.add("hidden");
+    cartView.classList.add("hidden");
     detailView.classList.remove("hidden");
     detailView.setAttribute("aria-hidden", "false");
     window.scrollTo(0, 0);
@@ -416,7 +537,12 @@
 
     detailView.classList.add("hidden");
     detailView.setAttribute("aria-hidden", "true");
-    catalogView.classList.remove("hidden");
+    topNavWrap.classList.remove("hidden");
+    if (activeTab === "cart") {
+      cartView.classList.remove("hidden");
+    } else {
+      catalogView.classList.remove("hidden");
+    }
 
     if (tg && tg.BackButton) {
       try {
@@ -490,5 +616,247 @@
     }
   });
 
+  function addToCart(productId, qty) {
+    const existing = cart.find((item) => item.productId === productId);
+    if (existing) {
+      existing.qty += qty;
+    } else {
+      cart.push({ productId, qty });
+    }
+    saveCart();
+  }
+
+  function updateCartItemQty(productId, delta) {
+    const idx = cart.findIndex((item) => item.productId === productId);
+    if (idx === -1) return;
+    cart[idx].qty += delta;
+    if (cart[idx].qty <= 0) {
+      cart.splice(idx, 1);
+    }
+    saveCart();
+    renderCart();
+  }
+
+  function removeCartItem(productId) {
+    cart = cart.filter((item) => item.productId !== productId);
+    saveCart();
+    renderCart();
+  }
+
+  function formatDateNow() {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const dd = pad(now.getDate());
+    const mm = pad(now.getMonth() + 1);
+    const yy = String(now.getFullYear()).slice(-2);
+    const hh = pad(now.getHours());
+    const min = pad(now.getMinutes());
+    const sec = pad(now.getSeconds());
+    return `${dd}.${mm}.${yy}, ${hh}:${min}:${sec}`;
+  }
+
+  function renderCart() {
+    orderStatusMsg.classList.add("hidden");
+    orderStatusMsg.textContent = "";
+
+    const validItems = cart
+      .map((entry) => {
+        const product = PRODUCTS.find((p) => p.id === entry.productId);
+        if (!product) return null;
+        const unitPrice = getUnitPriceForQty(product, entry.qty);
+        const subtotal = unitPrice * entry.qty;
+        return { product, qty: entry.qty, unitPrice, subtotal };
+      })
+      .filter(Boolean);
+
+    if (validItems.length === 0) {
+      cartEmpty.classList.remove("hidden");
+      cartContent.classList.add("hidden");
+      return;
+    }
+
+    cartEmpty.classList.add("hidden");
+    cartContent.classList.remove("hidden");
+    cartItemsList.innerHTML = "";
+    cartSummaryLines.innerHTML = "";
+
+    let grandTotal = 0;
+
+    validItems.forEach(({ product, qty, unitPrice, subtotal }) => {
+      grandTotal += subtotal;
+      const firstImage = product.images && product.images.length > 0 ? product.images[0] : "";
+
+      const card = document.createElement("div");
+      card.className = "cart-item-card";
+      card.innerHTML = `
+        <div class="cart-item-img-wrap">
+          <img class="cart-item-img" src="${firstImage}" alt="${product.name}" />
+        </div>
+        <div class="cart-item-body">
+          <div class="cart-item-top">
+            <div class="cart-item-title">${product.name}</div>
+            <button class="cart-item-remove" type="button" aria-label="Видалити">×</button>
+          </div>
+          <div class="cart-item-unit-price">${unitPrice} грн / шт</div>
+          <div class="cart-item-bottom">
+            <div class="qty-stepper cart-item-stepper">
+              <button class="qty-btn cart-minus" type="button" aria-label="Зменшити">−</button>
+              <span class="qty-value">${qty}</span>
+              <button class="qty-btn cart-plus" type="button" aria-label="Збільшити">+</button>
+            </div>
+            <div class="cart-item-subtotal">${subtotal} грн</div>
+          </div>
+        </div>
+      `;
+
+      card.querySelector(".cart-minus").addEventListener("click", () => updateCartItemQty(product.id, -1));
+      card.querySelector(".cart-plus").addEventListener("click", () => updateCartItemQty(product.id, 1));
+      card.querySelector(".cart-item-remove").addEventListener("click", () => removeCartItem(product.id));
+
+      cartItemsList.appendChild(card);
+
+      const line = document.createElement("div");
+      line.className = "cart-summary-line";
+      line.innerHTML = `
+        <span class="cart-summary-line-name">${product.name} × ${qty} шт</span>
+        <span class="cart-summary-line-sum">${subtotal} грн</span>
+      `;
+      cartSummaryLines.appendChild(line);
+    });
+
+    cartTotalPrice.textContent = `${grandTotal} грн`;
+  }
+
+  detailQtyMinus.addEventListener("click", () => {
+    if (detailQty > 1) {
+      detailQty -= 1;
+      detailQtyValue.textContent = String(detailQty);
+    }
+  });
+
+  detailQtyPlus.addEventListener("click", () => {
+    detailQty += 1;
+    detailQtyValue.textContent = String(detailQty);
+  });
+
+  detailAddToCartBtn.addEventListener("click", () => {
+    if (!currentProduct || currentProduct.inStock === false) return;
+    addToCart(currentProduct.id, detailQty);
+    if (tg && tg.HapticFeedback) {
+      try {
+        tg.HapticFeedback.notificationOccurred("success");
+      } catch (e) {}
+    }
+    detailAddToCartBtn.textContent = "Додано в кошик ✓";
+    if (addFeedbackTimer) clearTimeout(addFeedbackTimer);
+    addFeedbackTimer = setTimeout(() => {
+      detailAddToCartBtn.textContent = "Додати в кошик";
+    }, 1400);
+  });
+
+  tabCatalog.addEventListener("click", () => switchTab("catalog"));
+  tabCart.addEventListener("click", () => switchTab("cart"));
+  goToCatalogBtn.addEventListener("click", () => switchTab("catalog"));
+
+  submitOrderBtn.addEventListener("click", async () => {
+    const validItems = cart
+      .map((entry) => {
+        const product = PRODUCTS.find((p) => p.id === entry.productId);
+        if (!product) return null;
+        const unitPrice = getUnitPriceForQty(product, entry.qty);
+        return {
+          id: product.id,
+          name: product.name,
+          qty: entry.qty,
+          unitPrice,
+          subtotal: unitPrice * entry.qty
+        };
+      })
+      .filter(Boolean);
+
+    if (validItems.length === 0) return;
+
+    const total = validItems.reduce((sum, item) => sum + item.subtotal, 0);
+    const customerName = orderNameInput.value.trim() || "Не вказано";
+    let customerUsername = orderUsernameInput.value.trim();
+    if (customerUsername && !customerUsername.startsWith("@")) {
+      customerUsername = `@${customerUsername}`;
+    }
+    if (!customerUsername) customerUsername = "не вказано";
+    const wishes = orderWishesInput.value.trim() || "не вказано";
+    const clientDateStr = formatDateNow();
+
+    submitOrderBtn.disabled = true;
+    submitOrderBtn.textContent = "Надсилання...";
+    orderStatusMsg.classList.add("hidden");
+
+    const orderLinesText = validItems
+      .map((i) => `— ${i.name} × ${i.qty} шт — ${i.subtotal} грн`)
+      .join("\n");
+
+    const formattedMessage =
+      `🚀 НОВА ЗАЯВКА З САЙТУ DWS Cards!\n\n` +
+      `👤 Клієнт: ${customerName}\n` +
+      `💬 Telegram: ${customerUsername}\n` +
+      `🛒 Замовлення:\n` +
+      `${orderLinesText}\n` +
+      `💰 Разом: ${total} грн\n` +
+      `📝 Побажання: ${wishes}\n\n` +
+      `🕐 Дата та час: ${clientDateStr}`;
+
+    let sentViaApi = false;
+    try {
+      const resp = await fetch("/api/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          initData: tg && tg.initData ? tg.initData : "",
+          customerName,
+          customerUsername,
+          wishes,
+          items: validItems,
+          total,
+          clientDateStr
+        })
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data && data.ok) {
+          sentViaApi = true;
+        }
+      }
+    } catch {}
+
+    if (sentViaApi) {
+      cart = [];
+      saveCart();
+      renderCart();
+      cartEmpty.classList.remove("hidden");
+      cartEmpty.querySelector(".cart-empty-title").textContent = "Заявку надіслано!";
+      cartEmpty.querySelector(".cart-empty-text").textContent =
+        "Дякуємо! Замовлення передано власнику (@SCA_MSTER_190).";
+      if (tg && tg.HapticFeedback) {
+        try {
+          tg.HapticFeedback.notificationOccurred("success");
+        } catch (e) {}
+      }
+    } else {
+      // Fallback: відкриваємо чат з власником у Telegram з готовим текстом заявки
+      const tgShareUrl = `https://t.me/${OWNER_USERNAME}?text=${encodeURIComponent(formattedMessage)}`;
+      if (tg && typeof tg.openTelegramLink === "function") {
+        tg.openTelegramLink(tgShareUrl);
+      } else {
+        window.open(tgShareUrl, "_blank", "noopener,noreferrer");
+      }
+      orderStatusMsg.textContent = "Відкрито Telegram для надсилання заявки власнику (@SCA_MSTER_190).";
+      orderStatusMsg.classList.remove("hidden");
+    }
+
+    submitOrderBtn.disabled = false;
+    submitOrderBtn.textContent = "Оформити заявку";
+  });
+
+  initTelegramUser();
+  updateCartBadge();
   renderCatalog();
 })();

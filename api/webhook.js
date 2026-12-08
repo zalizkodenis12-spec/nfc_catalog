@@ -42,25 +42,36 @@ export default function handler(req, res) {
 
   const chatId = message.chat.id;
   const text = String(message.text || "").trim();
+  const fromUsername = String(message.from?.username || "").trim();
+  const ownerUsername = String(process.env.OWNER_USERNAME || "SCA_MSTER_190").trim().replace(/^@/, "");
+  const isOwner = fromUsername.toLowerCase() === ownerUsername.toLowerCase();
 
   if (text.startsWith("/start")) {
     const host = req.headers["x-forwarded-host"] || req.headers.host || "";
     const webAppUrl = host ? `https://${host}/` : "";
+    const button = webAppUrl
+      ? { text: "Відкрити каталог", web_app: { url: webAppUrl } }
+      : null;
+
+    if (isOwner) {
+      return res.status(200).json({
+        method: "sendMessage",
+        chat_id: chatId,
+        text:
+          `Вітаємо, власнику <b>@${fromUsername}</b>! 👑\n\n` +
+          `Усі нові заявки з кошика сайту <b>DWS Cards</b> (з ім'ям та Telegram-юзернеймом клієнта) надходитимуть прямо в цей чат.\n\n` +
+          `Ваш <code>OWNER_CHAT_ID</code>: <code>${chatId}</code>`,
+        parse_mode: "HTML",
+        reply_markup: button ? { inline_keyboard: [[button]] } : undefined
+      });
+    }
 
     return res.status(200).json({
       method: "sendMessage",
       chat_id: chatId,
       text: WELCOME_TEXT,
       parse_mode: "HTML",
-      reply_markup: {
-        inline_keyboard: [
-          [
-            webAppUrl
-              ? { text: "Відкрити каталог", web_app: { url: webAppUrl } }
-              : { text: "Відкрити каталог", url: "https://t.me/katalog_nfc_bot?startapp" }
-          ]
-        ]
-      }
+      reply_markup: button ? { inline_keyboard: [[button]] } : undefined
     });
   }
 

@@ -29,7 +29,8 @@ function loadLocalEnv() {
 
 const localEnv = loadLocalEnv();
 const TOKEN = String(process.env.TELEGRAM_BOT_TOKEN || localEnv.TELEGRAM_BOT_TOKEN || "").trim();
-const BOT_USERNAME = String(process.env.TELEGRAM_BOT_USERNAME || localEnv.TELEGRAM_BOT_USERNAME || "katalog_nfc_bot").trim();
+const BOT_USERNAME = String(process.env.TELEGRAM_BOT_USERNAME || localEnv.TELEGRAM_BOT_USERNAME || "").trim();
+const OWNER_USERNAME = String(process.env.OWNER_USERNAME || localEnv.OWNER_USERNAME || "SCA_MSTER_190").trim().replace(/^@/, "");
 const WEBHOOK_SECRET = String(process.env.WEBHOOK_SECRET_TOKEN || localEnv.WEBHOOK_SECRET_TOKEN || "").trim();
 const WEBAPP_URL = String(process.env.WEBAPP_URL || localEnv.WEBAPP_URL || "").trim().replace(/\/+$/, "");
 
@@ -112,19 +113,37 @@ async function handleUpdate(update) {
   if (!update || !update.message || !update.message.chat) return;
   const chatId = update.message.chat.id;
   const text = String(update.message.text || "").trim();
+  const fromUsername = String(update.message.from?.username || "").trim();
+  const isOwner = fromUsername.toLowerCase() === OWNER_USERNAME.toLowerCase();
 
   if (text.startsWith("/start")) {
     const button = /^https:\/\//i.test(WEBAPP_URL)
       ? { text: "Відкрити каталог", web_app: { url: WEBAPP_URL } }
-      : { text: "Відкрити каталог", url: `https://t.me/${BOT_USERNAME}?startapp` };
+      : BOT_USERNAME
+        ? { text: "Відкрити каталог", url: `https://t.me/${BOT_USERNAME}?startapp` }
+        : null;
+
+    if (isOwner) {
+      console.log(`[DWS Cards Bot] Власник @${fromUsername} підключився! OWNER_CHAT_ID=${chatId}`);
+      const ownerText =
+        `Вітаємо, власнику <b>@${fromUsername}</b>! 👑\n\n` +
+        `Усі нові заявки з кошика сайту <b>DWS Cards</b> (з ім'ям та Telegram-юзернеймом клієнта) надходитимуть прямо в цей чат.\n\n` +
+        `Ваш <code>OWNER_CHAT_ID</code>: <code>${chatId}</code>`;
+
+      await tgRequest("sendMessage", {
+        chat_id: chatId,
+        text: ownerText,
+        parse_mode: "HTML",
+        reply_markup: button ? { inline_keyboard: [[button]] } : undefined
+      }, 10000);
+      return;
+    }
 
     await tgRequest("sendMessage", {
       chat_id: chatId,
       text: WELCOME_HTML,
       parse_mode: "HTML",
-      reply_markup: {
-        inline_keyboard: [[button]]
-      }
+      reply_markup: button ? { inline_keyboard: [[button]] } : undefined
     }, 10000);
   }
 }

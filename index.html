@@ -12,10 +12,62 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- Верхній овальний перемикач сторінок (50/50: Каталог | Кошик) -->
+  <header id="top-nav-wrap" class="top-nav-wrap">
+    <div id="owner-badge" class="owner-badge hidden">Режим власника (@SCA_MSTER_190) — заявки надходять у ваш чат з ботом</div>
+    <div class="nav-pill" role="tablist" aria-label="Навігація">
+      <button id="tab-catalog" class="nav-pill-btn active" type="button" role="tab" aria-selected="true">Каталог</button>
+      <button id="tab-cart" class="nav-pill-btn" type="button" role="tab" aria-selected="false">
+        <span>Кошик</span>
+        <span id="cart-tab-count" class="cart-tab-count hidden">0</span>
+      </button>
+    </div>
+  </header>
+
   <!-- Головний екран: тільки білий фон і сітка карток товарів -->
   <main id="catalog-view" class="catalog-view">
     <div id="catalog-grid" class="catalog-grid"></div>
   </main>
+
+  <!-- Сторінка кошика -->
+  <section id="cart-view" class="cart-view hidden" aria-hidden="true">
+    <div id="cart-empty" class="cart-empty">
+      <div class="cart-empty-title">Кошик порожній</div>
+      <p class="cart-empty-text">Додайте NFC-картки з каталогу, щоб оформити заявку.</p>
+      <button id="go-to-catalog-btn" class="cart-empty-btn" type="button">Перейти до каталогу</button>
+    </div>
+
+    <div id="cart-content" class="cart-content hidden">
+      <div id="cart-items-list" class="cart-items-list"></div>
+
+      <div class="cart-summary-card">
+        <div class="cart-summary-header">Підсумок замовлення</div>
+        <div id="cart-summary-lines" class="cart-summary-lines"></div>
+        <div class="cart-summary-total-row">
+          <span>Разом вийде:</span>
+          <span id="cart-total-price" class="cart-total-price">0 грн</span>
+        </div>
+
+        <div class="cart-form">
+          <div class="cart-field">
+            <label for="order-name" class="cart-field-label">Ваше ім'я</label>
+            <input id="order-name" class="cart-input" type="text" placeholder="Наприклад: Ден" autocomplete="name" />
+          </div>
+          <div class="cart-field">
+            <label for="order-username" class="cart-field-label">Telegram (@username)</label>
+            <input id="order-username" class="cart-input" type="text" placeholder="@username" autocomplete="username" />
+          </div>
+          <div class="cart-field">
+            <label for="order-wishes" class="cart-field-label">Побажання (необов'язково)</label>
+            <textarea id="order-wishes" class="cart-input cart-textarea" rows="2" placeholder="Коментар до замовлення або залиште порожнім"></textarea>
+          </div>
+        </div>
+
+        <button id="submit-order-btn" class="submit-order-btn" type="button">Оформити заявку</button>
+        <div id="order-status-msg" class="order-status-msg hidden"></div>
+      </div>
+    </div>
+  </section>
 
   <!-- Повноекранна картка товару -->
   <section id="detail-view" class="detail-view hidden" aria-hidden="true">
@@ -76,6 +128,16 @@
       <div class="detail-section">
         <h2 class="section-heading">Характеристики</h2>
         <ul id="detail-specs" class="detail-specs"></ul>
+      </div>
+
+      <!-- Блок додавання в кошик з вибором кількості -->
+      <div class="detail-add-cart-row">
+        <div class="qty-stepper" aria-label="Кількість">
+          <button id="detail-qty-minus" class="qty-btn" type="button" aria-label="Зменшити кількість">−</button>
+          <span id="detail-qty-value" class="qty-value">1</span>
+          <button id="detail-qty-plus" class="qty-btn" type="button" aria-label="Збільшити кількість">+</button>
+        </div>
+        <button id="detail-add-to-cart-btn" class="add-to-cart-btn" type="button">Додати в кошик</button>
       </div>
 
       <!-- Блок наявності в самому низу під характеристиками -->
